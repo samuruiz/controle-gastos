@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Controle de gastos e diárias</title>
+<meta name="claude:search" content="Aplicativo de controle financeiro pessoal em português. Cadastre contas com valor e vencimento (aluguel, luz, etc.) e registre diárias de trabalho com valor, passagem ou Uber, EPI e outros gastos, marcando se já foi recebido. Mostra o saldo do mês. Parecido com uma planilha de gastos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2430;--mute:#5d6b7b;--line:#d5dce3;--accent:#0f6b63;--accent-ink:#fff;--ok:#1d7a3a;--warn:#a85d00;--bad:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11171d;--panel:#1a222b;--ink:#e8edf2;--mute:#9aa8b6;--line:#2c3844;--accent:#3fb5a8;--accent-ink:#06211e;--ok:#5fd085;--warn:#f0a650;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#11171d;--panel:#1a222b;--ink:#e8edf2;--mute:#9aa8b6;--line:#2c3844;--accent:#3fb5a8;--accent-ink:#06211e;--ok:#5fd085;--warn:#f0a650;--bad:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:1.35rem;margin:8px 0 12px;font-weight:800}
+h2{font-size:1.05rem;margin:22px 0 8px;font-weight:800}
+.top{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:3px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+.tabs{display:flex;border-bottom:2px solid var(--line);margin:8px 0 16px}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:12px 4px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:12px 16px;font:inherit;font-weight:700;min-height:46px;cursor:pointer;width:100%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.big{font-size:2.3rem;font-weight:800;line-height:1.1;margin:2px 0 4px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row b{font-variant-numeric:tabular-nums}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+.item .info{flex:1;min-width:0}
+.item .t{font-weight:600;overflow-wrap:anywhere}
+.item .s{font-size:.88rem;color:var(--mute)}
+.val{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--ok)}.neg{color:var(--bad)}.warn{color:var(--warn)}
+.del{background:none;border:0;color:var(--mute);font-size:.85rem;padding:6px 0;cursor:pointer;text-decoration:underline}
+.empty{color:var(--mute);padding:14px 4px}
+.note{font-size:.82rem;color:var(--mute);margin-top:22px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px}
+.chk label{margin:0;color:var(--ink);font-size:.95rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <h1>Controle de gastos</h1>
+  <div style="width:min(100%,240px)"><label for="mes">Mês</label><input type="month" id="mes"></div>
+</div>
+<p id="aviso" class="panel" role="status" hidden style="margin:0 0 12px;color:var(--warn)"></p>
+<div class="tabs" role="tablist">
+  <button role="tab" id="t-resumo" aria-selected="true" data-tab="resumo">Resumo</button>
+  <button role="tab" id="t-contas" aria-selected="false" data-tab="contas">Contas</button>
+  <button role="tab" id="t-diarias" aria-selected="false" data-tab="diarias">Diárias</button>
+</div>
+
+<section id="resumo"></section>
+
+<section id="contas" hidden>
+  <form id="fConta" class="panel grid" autocomplete="off">
+    <div class="full"><label for="cNome">Conta</label><input id="cNome" required maxlength="60" placeholder="Ex.: Aluguel"></div>
+    <div><label for="cValor">Valor (R$)</label><input id="cValor" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+    <div><label for="cVenc">Vencimento</label><input id="cVenc" type="date" required></div>
+    <div class="full chk"><input type="checkbox" id="cRep"><label for="cRep">Repetir todo mês</label></div>
+    <div class="full"><button class="btn" type="submit">Adicionar conta</button></div>
+  </form>
+  <h2>Contas do mês</h2>
+  <div id="listaContas"></div>
+</section>
+
+<section id="diarias" hidden>
+  <form id="fDia" class="panel grid" autocomplete="off">
+    <div><label for="dData">Data</label><input id="dData" type="date" required></div>
+    <div><label for="dValor">Valor da diária (R$)</label><input id="dValor" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+    <div><label for="dTrans">Passagem / Uber (R$)</label><input id="dTrans" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></div>
+    <div><label for="dEpi">Gastos com EPI (R$)</label><input id="dEpi" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></div>
+    <div class="full"><label for="dOutros">Outros gastos (R$)</label><input id="dOutros" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></div>
+    <div class="full chk"><input type="checkbox" id="dRec"><label for="dRec">Já recebi esta diária</label></div>
+    <div class="full"><button class="btn" type="submit">Adicionar diária</button></div>
+  </form>
+  <h2>Diárias do mês</h2>
+  <div id="listaDias"></div>
+</section>
+
+<p class="note">Os dados ficam salvos neste aparelho e navegador. Se limpar os dados do navegador, eles somem.</p>
+</main>
+<script>
+var KEY="controle-gastos-v1",S={bills:[],days:[]};
+var DB=null;
+function loadLocal(){try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);return{bills:p.bills||[],days:p.days||[]}}}catch(e){}return{bills:[],days:[]}}
+function save(){if(!DB){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
+function put(col,list,obj){var i=list.findIndex(function(x){return x.id===obj.id});if(i>=0)list[i]=obj;else list.push(obj);if(DB){DB.doc(col+"/"+obj.id).set(obj).catch(fail)}else save()}
+function del(col,list,idv){var i=list.findIndex(function(x){return x.id===idv});if(i>=0)list.splice(i,1);if(DB){DB.doc(col+"/"+idv).delete().catch(fail)}else save()}
+function fail(){status("Não foi possível salvar. Verifique a conexão e tente de novo.")}
+function status(t){var el=document.getElementById("aviso");el.textContent=t;el.hidden=!t}
+var $=function(i){return document.getElementById(i)};
+var brl=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+function money(n){return brl.format(n||0)}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function d0(s){return new Date(s+"T00:00:00")}
+function fmtDate(s){return d0(s).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function addMonth(s){var d=d0(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+var mes=$("mes");mes.value=today().slice(0,7);
+function inMonth(s){return s.slice(0,7)===mes.value}
+function cost(d){return d.trans+d.epi+d.outros}
+
+function render(){
+  var B=S.bills.filter(function(b){return inMonth(b.venc)}).sort(function(a,b){return a.venc<b.venc?-1:1});
+  var D=S.days.filter(function(d){return inMonth(d.data)}).sort(function(a,b){return a.data<b.data?-1:1});
+  var bTot=0,bPago=0;B.forEach(function(b){bTot+=b.valor;if(b.pago)bPago+=b.valor});
+  var gross=0,rec=0,gastos=0;D.forEach(function(d){gross+=d.valor;if(d.recebido)rec+=d.valor;gastos+=cost(d)});
+  var prev=gross-gastos-bTot,real=rec-gastos-bPago;
+  $("resumo").innerHTML='<div class="panel"><label>Saldo previsto do mês</label><div class="big '+(prev<0?"neg":"pos")+'">'+money(prev)+'</div><div class="s" style="color:var(--mute);font-size:.88rem">Diárias menos gastos e contas do mês, recebendo tudo.</div></div>'
+  +'<h2>Contas</h2><div class="panel"><div class="row"><span>Total de contas</span><b>'+money(bTot)+'</b></div><div class="row"><span>Já pagas</span><b class="pos">'+money(bPago)+'</b></div><div class="row"><span>Falta pagar</span><b class="'+(bTot-bPago>0?"warn":"")+'">'+money(bTot-bPago)+'</b></div></div>'
+  +'<h2>Diárias</h2><div class="panel"><div class="row"><span>Total das diárias ('+D.length+')</span><b>'+money(gross)+'</b></div><div class="row"><span>Já recebido</span><b class="pos">'+money(rec)+'</b></div><div class="row"><span>Falta receber</span><b class="'+(gross-rec>0?"warn":"")+'">'+money(gross-rec)+'</b></div><div class="row"><span>Gastos (passagem, EPI, outros)</span><b class="neg">'+money(gastos)+'</b></div></div>'
+  +'<h2>Dinheiro na mão agora</h2><div class="panel"><div class="big '+(real<0?"neg":"")+'" style="font-size:1.6rem">'+money(real)+'</div><div style="color:var(--mute);font-size:.88rem">Só o que já recebeu, menos gastos e contas já pagas.</div></div>';
+
+  var t=today();
+  $("listaContas").innerHTML=B.length?B.map(function(b){
+    var diff=Math.round((d0(b.venc)-d0(t))/86400000),st,cl="";
+    if(b.pago){st="Paga"}else if(diff<0){st="Vencida há "+(-diff)+(diff===-1?" dia":" dias");cl="neg"}else if(diff===0){st="Vence hoje";cl="warn"}else{st="Vence em "+diff+(diff===1?" dia":" dias");cl=diff<=3?"warn":""}
+    return '<div class="item"><input type="checkbox" aria-label="Marcar '+esc(b.nome)+' como paga" data-pay="'+b.id+'"'+(b.pago?" checked":"")+'><div class="info"><div class="t"'+(b.pago?' style="text-decoration:line-through;color:var(--mute)"':"")+'>'+esc(b.nome)+(b.rep?" (todo mês)":"")+'</div><div class="s">'+fmtDate(b.venc)+' · <span class="'+cl+'">'+st+'</span></div><button class="del" data-delb="'+b.id+'">Excluir</button></div><div class="val">'+money(b.valor)+'</div></div>'
+  }).join(""):'<div class="empty">Nenhuma conta neste mês. Adicione acima.</div>';
+
+  $("listaDias").innerHTML=D.length?D.map(function(d){
+    var liq=d.valor-cost(d);
+    return '<div class="item"><input type="checkbox" aria-label="Marcar diária de '+fmtDate(d.data)+' como recebida" data-rec="'+d.id+'"'+(d.recebido?" checked":"")+'><div class="info"><div class="t">Diária de '+fmtDate(d.data)+'</div><div class="s">'+(d.recebido?'<span class="pos">Recebida</span>':'<span class="warn">A receber</span>')+' · gastos '+money(cost(d))+'</div><div class="s">Passagem '+money(d.trans)+' · EPI '+money(d.epi)+' · Outros '+money(d.outros)+'</div><button class="del" data-deld="'+d.id+'">Excluir</button></div><div style="text-align:right"><div class="val">'+money(d.valor)+'</div><div class="s">líquido '+money(liq)+'</div></div></div>'
+  }).join(""):'<div class="empty">Nenhuma diária neste mês. Adicione acima.</div>';
+}
+
+document.querySelectorAll(".tabs button").forEach(function(b){b.addEventListener("click",function(){
+  document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
+  ["resumo","contas","diarias"].forEach(function(s){$(s).hidden=s!==b.dataset.tab});
+})});
+mes.addEventListener("change",render);
+
+$("fConta").addEventListener("submit",function(e){e.preventDefault();
+  put("bills",S.bills,{id:id(),nome:$("cNome").value.trim(),valor:num($("cValor").value),venc:$("cVenc").value,rep:$("cRep").checked,pago:false});
+  mes.value=$("cVenc").value.slice(0,7);save();this.reset();render()});
+$("fDia").addEventListener("submit",function(e){e.preventDefault();
+  put("days",S.days,{id:id(),data:$("dData").value,valor:num($("dValor").value),trans:num($("dTrans").value),epi:num($("dEpi").value),outros:num($("dOutros").value),recebido:$("dRec").checked});
+  mes.value=$("dData").value.slice(0,7);save();this.reset();$("dData").value=today();render()});
+$("dData").value=today();$("cVenc").value=today();
+
+document.addEventListener("click",function(e){
+  var t=e.target;
+  if(t.dataset.delb){del("bills",S.bills,t.dataset.delb);render()}
+  if(t.dataset.deld){del("days",S.days,t.dataset.deld);render()}
+});
+var pendDel=null;
+function confirmDel(){return true}
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.dataset.pay){var b=S.bills.find(function(x){return x.id===t.dataset.pay});if(b){b.pago=t.checked;
+    if(b.pago&&b.rep&&!b.gerou){b.gerou=true;put("bills",S.bills,{id:id(),nome:b.nome,valor:b.valor,venc:addMonth(b.venc),rep:true,pago:false})}
+    put("bills",S.bills,b);render()}}
+  if(t.dataset.rec){var d=S.days.find(function(x){return x.id===t.dataset.rec});if(d){d.recebido=t.checked;put("days",S.days,d);render()}}
+});
+render();
+status("Carregando dados…");
+var tm=setTimeout(function(){status("Os dados ainda não carregaram. Verifique a conexão.")},10000),migr=false;
+function ready(s){if(!s.metadata||s.metadata.fromCache===false){clearTimeout(tm);status("");return true}return false}
+function migrate(){if(migr)return;migr=true;
+  try{if(localStorage.getItem(KEY+"-migrado"))return;var L=loadLocal();
+    L.bills.forEach(function(b){DB.doc("bills/"+b.id).set(b)});L.days.forEach(function(d){DB.doc("days/"+d.id).set(d)});
+    if(L.bills.length||L.days.length)localStorage.setItem(KEY+"-migrado","1")}catch(e){}}
+(async function(){
+  var db=null;try{db=await claude.use("db")}catch(e){}
+  if(!db){clearTimeout(tm);S=loadLocal();status("");render();return}
+  DB=db;
+  db.collection("bills").onSnapshot(function(s){S.bills=s.docs.map(function(d){return d.data()});var f=ready(s);render();if(f)migrate()},fail);
+  db.collection("days").onSnapshot(function(s){S.days=s.docs.map(function(d){return d.data()});ready(s);render()},fail);
+})();
+</script>
+</body>
+</html>
