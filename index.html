@@ -44,6 +44,8 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
 .note{font-size:.82rem;color:var(--mute);margin-top:22px}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px}
 .chk label{margin:0;color:var(--ink);font-size:.95rem}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(94vw,440px);max-height:90vh;overflow:auto}
+.btn.sec{background:none;color:var(--ink);border:1px solid var(--line)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -88,6 +90,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
   <div id="listaDias"></div>
 </section>
 
+<dialog id="dlg"></dialog>
 <p class="note">Os dados ficam salvos neste aparelho e navegador. Se limpar os dados do navegador, eles somem.</p>
 </main>
 <script>
@@ -112,28 +115,30 @@ function addMonth(s){var d=d0(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMo
 var mes=$("mes");mes.value=today().slice(0,7);
 function inMonth(s){return s.slice(0,7)===mes.value}
 function cost(d){return d.trans+d.epi+d.outros}
+function pv(b){return b.valorPago!=null?b.valorPago:b.valor}
+function rv(d){return d.valorRec!=null?d.valorRec:d.valor}
 
 function render(){
   var B=S.bills.filter(function(b){return inMonth(b.venc)}).sort(function(a,b){return a.venc<b.venc?-1:1});
   var D=S.days.filter(function(d){return inMonth(d.data)}).sort(function(a,b){return a.data<b.data?-1:1});
-  var bTot=0,bPago=0;B.forEach(function(b){bTot+=b.valor;if(b.pago)bPago+=b.valor});
-  var gross=0,rec=0,gastos=0;D.forEach(function(d){gross+=d.valor;if(d.recebido)rec+=d.valor;gastos+=cost(d)});
+  var bTot=0,bPago=0,bFalta=0;B.forEach(function(b){bTot+=b.valor;if(b.pago)bPago+=pv(b);else bFalta+=b.valor});
+  var gross=0,rec=0,aRec=0,gastos=0;D.forEach(function(d){gross+=d.valor;if(d.recebido)rec+=rv(d);else aRec+=d.valor;gastos+=cost(d)});
   var prev=gross-gastos-bTot,real=rec-gastos-bPago;
   $("resumo").innerHTML='<div class="panel"><label>Saldo previsto do mês</label><div class="big '+(prev<0?"neg":"pos")+'">'+money(prev)+'</div><div class="s" style="color:var(--mute);font-size:.88rem">Diárias menos gastos e contas do mês, recebendo tudo.</div></div>'
-  +'<h2>Contas</h2><div class="panel"><div class="row"><span>Total de contas</span><b>'+money(bTot)+'</b></div><div class="row"><span>Já pagas</span><b class="pos">'+money(bPago)+'</b></div><div class="row"><span>Falta pagar</span><b class="'+(bTot-bPago>0?"warn":"")+'">'+money(bTot-bPago)+'</b></div></div>'
-  +'<h2>Diárias</h2><div class="panel"><div class="row"><span>Total das diárias ('+D.length+')</span><b>'+money(gross)+'</b></div><div class="row"><span>Já recebido</span><b class="pos">'+money(rec)+'</b></div><div class="row"><span>Falta receber</span><b class="'+(gross-rec>0?"warn":"")+'">'+money(gross-rec)+'</b></div><div class="row"><span>Gastos (passagem, EPI, outros)</span><b class="neg">'+money(gastos)+'</b></div></div>'
+  +'<h2>Contas</h2><div class="panel"><div class="row"><span>Total de contas</span><b>'+money(bTot)+'</b></div><div class="row"><span>Já pagas</span><b class="pos">'+money(bPago)+'</b></div><div class="row"><span>Falta pagar</span><b class="'+(bFalta>0?"warn":"")+'">'+money(bFalta)+'</b></div></div>'
+  +'<h2>Diárias</h2><div class="panel"><div class="row"><span>Total das diárias ('+D.length+')</span><b>'+money(gross)+'</b></div><div class="row"><span>Já recebido</span><b class="pos">'+money(rec)+'</b></div><div class="row"><span>Falta receber</span><b class="'+(aRec>0?"warn":"")+'">'+money(aRec)+'</b></div><div class="row"><span>Gastos (passagem, EPI, outros)</span><b class="neg">'+money(gastos)+'</b></div></div>'
   +'<h2>Dinheiro na mão agora</h2><div class="panel"><div class="big '+(real<0?"neg":"")+'" style="font-size:1.6rem">'+money(real)+'</div><div style="color:var(--mute);font-size:.88rem">Só o que já recebeu, menos gastos e contas já pagas.</div></div>';
 
   var t=today();
   $("listaContas").innerHTML=B.length?B.map(function(b){
     var diff=Math.round((d0(b.venc)-d0(t))/86400000),st,cl="";
-    if(b.pago){st="Paga"}else if(diff<0){st="Vencida há "+(-diff)+(diff===-1?" dia":" dias");cl="neg"}else if(diff===0){st="Vence hoje";cl="warn"}else{st="Vence em "+diff+(diff===1?" dia":" dias");cl=diff<=3?"warn":""}
-    return '<div class="item"><input type="checkbox" aria-label="Marcar '+esc(b.nome)+' como paga" data-pay="'+b.id+'"'+(b.pago?" checked":"")+'><div class="info"><div class="t"'+(b.pago?' style="text-decoration:line-through;color:var(--mute)"':"")+'>'+esc(b.nome)+(b.rep?" (todo mês)":"")+'</div><div class="s">'+fmtDate(b.venc)+' · <span class="'+cl+'">'+st+'</span></div><button class="del" data-delb="'+b.id+'">Excluir</button></div><div class="val">'+money(b.valor)+'</div></div>'
+    if(b.pago){st="Paga"+(b.dataPag?" em "+fmtDate(b.dataPag):"")+(pv(b)!==b.valor?" · pago "+money(pv(b)):"")}else if(diff<0){st="Vencida há "+(-diff)+(diff===-1?" dia":" dias");cl="neg"}else if(diff===0){st="Vence hoje";cl="warn"}else{st="Vence em "+diff+(diff===1?" dia":" dias");cl=diff<=3?"warn":""}
+    return '<div class="item"><input type="checkbox" aria-label="Marcar '+esc(b.nome)+' como paga" data-pay="'+b.id+'"'+(b.pago?" checked":"")+'><div class="info"><div class="t"'+(b.pago?' style="text-decoration:line-through;color:var(--mute)"':"")+'>'+esc(b.nome)+(b.rep?" (todo mês)":"")+'</div><div class="s">'+fmtDate(b.venc)+' · <span class="'+cl+'">'+st+'</span></div><button class="del" data-edb="'+b.id+'">Editar</button> &nbsp; <button class="del" data-delb="'+b.id+'">Excluir</button></div><div class="val">'+money(b.valor)+'</div></div>'
   }).join(""):'<div class="empty">Nenhuma conta neste mês. Adicione acima.</div>';
 
   $("listaDias").innerHTML=D.length?D.map(function(d){
     var liq=d.valor-cost(d);
-    return '<div class="item"><input type="checkbox" aria-label="Marcar diária de '+fmtDate(d.data)+' como recebida" data-rec="'+d.id+'"'+(d.recebido?" checked":"")+'><div class="info"><div class="t">Diária de '+fmtDate(d.data)+'</div><div class="s">'+(d.recebido?'<span class="pos">Recebida</span>':'<span class="warn">A receber</span>')+' · gastos '+money(cost(d))+'</div><div class="s">Passagem '+money(d.trans)+' · EPI '+money(d.epi)+' · Outros '+money(d.outros)+'</div><button class="del" data-deld="'+d.id+'">Excluir</button></div><div style="text-align:right"><div class="val">'+money(d.valor)+'</div><div class="s">líquido '+money(liq)+'</div></div></div>'
+    return '<div class="item"><input type="checkbox" aria-label="Marcar diária de '+fmtDate(d.data)+' como recebida" data-rec="'+d.id+'"'+(d.recebido?" checked":"")+'><div class="info"><div class="t">Diária de '+fmtDate(d.data)+'</div><div class="s">'+(d.recebido?'<span class="pos">Recebida'+(d.dataRec?" em "+fmtDate(d.dataRec):"")+(rv(d)!==d.valor?" ("+money(rv(d))+")":"")+'</span>':'<span class="warn">A receber</span>')+' · gastos '+money(cost(d))+'</div><div class="s">Passagem '+money(d.trans)+' · EPI '+money(d.epi)+' · Outros '+money(d.outros)+'</div><button class="del" data-edd="'+d.id+'">Editar</button> &nbsp; <button class="del" data-deld="'+d.id+'">Excluir</button></div><div style="text-align:right"><div class="val">'+money(d.valor)+'</div><div class="s">líquido '+money(liq)+'</div></div></div>'
   }).join(""):'<div class="empty">Nenhuma diária neste mês. Adicione acima.</div>';
 }
 
@@ -155,18 +160,47 @@ document.addEventListener("click",function(e){
   var t=e.target;
   if(t.dataset.delb){del("bills",S.bills,t.dataset.delb);render()}
   if(t.dataset.deld){del("days",S.days,t.dataset.deld);render()}
+  if(t.dataset.edb)openEdit("bill",S.bills.find(function(x){return x.id===t.dataset.edb}));
+  if(t.dataset.edd)openEdit("day",S.days.find(function(x){return x.id===t.dataset.edd}));
 });
 var pendDel=null;
 function confirmDel(){return true}
 document.addEventListener("change",function(e){
   var t=e.target;
-  if(t.dataset.pay){var b=S.bills.find(function(x){return x.id===t.dataset.pay});if(b){b.pago=t.checked;
+  if(t.dataset.pay){var b=S.bills.find(function(x){return x.id===t.dataset.pay});if(b){if(t.checked){openEdit("bill",b,true);return}b.pago=false;delete b.valorPago;delete b.dataPag;
     if(b.pago&&b.rep&&!b.gerou){b.gerou=true;put("bills",S.bills,{id:id(),nome:b.nome,valor:b.valor,venc:addMonth(b.venc),rep:true,pago:false})}
     put("bills",S.bills,b);render()}}
-  if(t.dataset.rec){var d=S.days.find(function(x){return x.id===t.dataset.rec});if(d){d.recebido=t.checked;put("days",S.days,d);render()}}
+  if(t.dataset.rec){var d=S.days.find(function(x){return x.id===t.dataset.rec});if(d){if(t.checked){openEdit("day",d,true);return}d.recebido=false;delete d.valorRec;delete d.dataRec;put("days",S.days,d);render()}}
 });
 render();
 status("Carregando dados…");
+var dlg=document.getElementById("dlg"),NUM='step="0.01" min="0" inputmode="decimal"';
+dlg.addEventListener("close",render);
+function fld(i,lab,type,val,full,ex){return '<div'+(full?' class="full"':'')+'><label for="'+i+'">'+lab+'</label><input id="'+i+'" type="'+type+'" value="'+esc(val==null?'':val)+'" '+(ex||'')+'></div>'}
+function openEdit(kind,it,markNow){
+  var bill=kind==="bill",paid=markNow||(bill?it.pago:it.recebido);
+  var h='<form id="fEd" class="grid" autocomplete="off"><h2 class="full" style="margin:0">'+(bill?'Editar conta':'Editar diária')+'</h2>';
+  if(bill){h+=fld('eNome','Conta','text',it.nome,1,'required maxlength=60')+fld('eValor','Valor (R$)','number',it.valor,0,NUM+' required')+fld('eVenc','Vencimento','date',it.venc,0,'required')}
+  else{h+=fld('eData','Data','date',it.data,0,'required')+fld('eValor','Valor da diária (R$)','number',it.valor,0,NUM+' required')+fld('eTrans','Passagem / Uber (R$)','number',it.trans,0,NUM)+fld('eEpi','Gastos com EPI (R$)','number',it.epi,0,NUM)+fld('eOutros','Outros gastos (R$)','number',it.outros,1,NUM)}
+  h+='<div class="full chk"><input type="checkbox" id="ePg"'+(paid?' checked':'')+'><label for="ePg">'+(bill?'Já paguei':'Já recebi')+'</label></div>';
+  h+='<div class="full grid" id="pgBox"'+(paid?'':' hidden')+'>'+fld('eVp',bill?'Valor pago (R$)':'Valor recebido (R$)','number',bill?pv(it):rv(it),0,NUM)+fld('eDp',bill?'Data do pagamento':'Data do recebimento','date',(bill?it.dataPag:it.dataRec)||today(),0,'')+'</div>';
+  h+='<div class="full"><button class="btn" type="submit">Salvar</button></div><div class="full"><button class="btn sec" type="button" id="eCan">Cancelar</button></div></form>';
+  dlg.innerHTML=h;
+  var g=function(i){return document.getElementById(i).value};
+  document.getElementById("ePg").addEventListener("change",function(){document.getElementById("pgBox").hidden=!this.checked});
+  document.getElementById("eCan").addEventListener("click",function(){dlg.close()});
+  document.getElementById("fEd").addEventListener("submit",function(e){e.preventDefault();
+    var o=Object.assign({},it),pg=document.getElementById("ePg").checked;
+    if(bill){o.nome=g("eNome").trim();o.valor=num(g("eValor"));o.venc=g("eVenc");o.pago=pg;
+      if(pg){o.valorPago=g("eVp")===""?o.valor:num(g("eVp"));o.dataPag=g("eDp")||today()}else{delete o.valorPago;delete o.dataPag}
+      if(pg&&o.rep&&!o.gerou){o.gerou=true;put("bills",S.bills,{id:id(),nome:o.nome,valor:o.valor,venc:addMonth(o.venc),rep:true,pago:false})}
+      put("bills",S.bills,o)}
+    else{o.data=g("eData");o.valor=num(g("eValor"));o.trans=num(g("eTrans"));o.epi=num(g("eEpi"));o.outros=num(g("eOutros"));o.recebido=pg;
+      if(pg){o.valorRec=g("eVp")===""?o.valor:num(g("eVp"));o.dataRec=g("eDp")||today()}else{delete o.valorRec;delete o.dataRec}
+      put("days",S.days,o)}
+    mes.value=(bill?o.venc:o.data).slice(0,7);dlg.close()});
+  dlg.showModal();
+}
 var tm=setTimeout(function(){status("Os dados ainda não carregaram. Verifique a conexão.")},10000),migr=false;
 function ready(s){if(!s.metadata||s.metadata.fromCache===false){clearTimeout(tm);status("");return true}return false}
 function migrate(){if(migr)return;migr=true;
