@@ -49,6 +49,16 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
 .chk label{margin:0;color:var(--ink);font-size:.95rem}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(94vw,440px);max-height:90vh;overflow:auto}
 .btn.sec{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn.bad{background:var(--bad);color:var(--panel)}
+.tabs{overflow-x:auto}
+.mesnav{display:flex;gap:6px}.mesnav input{flex:1;min-width:0}
+.mesnav button{width:44px;flex:none;font:inherit;font-weight:800;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.sub{color:var(--mute);font-size:.88rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 2px;border-top:1px solid var(--line)}th{color:var(--mute);font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left}
+progress{width:100%;height:14px;accent-color:var(--accent)}
+@media (max-width:480px){.tabs button{font-size:.82rem;padding:12px 3px}table{font-size:.78rem}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -61,18 +71,22 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
     <div class="full"><label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password" required></div>
     <p id="loginErro" class="full" role="alert" style="color:var(--bad);margin:0" hidden></p>
     <div class="full"><button class="btn" type="submit">Entrar</button></div>
+    <div class="full"><button class="del" type="button" id="esqueci">Esqueci a senha</button></div>
+    <p id="loginOk" class="full" role="status" style="margin:0" hidden></p>
   </form>
 </section>
 <div id="app" hidden>
 <div class="top">
   <h1>Controle de gastos</h1>
-  <div style="width:min(100%,240px)"><label for="mes">Mês</label><input type="month" id="mes"></div>
+  <div style="width:min(100%,320px)"><label for="mes">Mês</label><div class="mesnav"><button type="button" id="mAnt" aria-label="Mês anterior">‹</button><input type="month" id="mes"><button type="button" id="mProx" aria-label="Próximo mês">›</button></div></div>
 </div>
 <p id="aviso" class="panel" role="status" hidden style="margin:0 0 12px;color:var(--warn)"></p>
 <div class="tabs" role="tablist">
   <button role="tab" id="t-resumo" aria-selected="true" data-tab="resumo">Resumo</button>
   <button role="tab" id="t-contas" aria-selected="false" data-tab="contas">Contas</button>
   <button role="tab" id="t-diarias" aria-selected="false" data-tab="diarias">Diárias</button>
+  <button role="tab" id="t-gastos" aria-selected="false" data-tab="gastos">Gastos</button>
+  <button role="tab" id="t-reserva" aria-selected="false" data-tab="reserva">Reserva</button>
   <button role="tab" id="t-dicas" aria-selected="false" data-tab="dicas">Dicas</button>
 </div>
 
@@ -105,9 +119,40 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
   <div id="listaDias"></div>
 </section>
 
+<section id="gastos" hidden>
+  <form id="fGasto" class="panel grid" autocomplete="off">
+    <div class="full"><label for="gNome">Com o que gastou</label><input id="gNome" required maxlength="60" placeholder="Ex.: Mercado da semana"></div>
+    <div><label for="gValor">Valor (R$)</label><input id="gValor" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+    <div><label for="gData">Data</label><input id="gData" type="date" required></div>
+    <div class="full"><label for="gCat">Categoria</label><select id="gCat"></select></div>
+    <div class="full"><button class="btn" type="submit">Adicionar gasto</button></div>
+  </form>
+  <p class="sub">Passagem, Uber e EPI de um dia de trabalho continuam na aba Diárias. Não lance duas vezes.</p>
+  <div id="listaGastos"></div>
+</section>
+
+<section id="reserva" hidden>
+  <div id="resTopo"></div>
+  <h2>Guardar ou retirar</h2>
+  <form id="fRes" class="panel grid" autocomplete="off">
+    <div><label for="rTipo">O que fazer</label><select id="rTipo"><option value="1">Guardar</option><option value="-1">Retirar</option></select></div>
+    <div><label for="rValor">Valor (R$)</label><input id="rValor" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+    <div class="full"><label for="rData">Data</label><input id="rData" type="date" required></div>
+    <p id="rErro" class="full neg" role="alert" style="margin:0" hidden></p>
+    <div class="full"><button class="btn" type="submit">Salvar</button></div>
+  </form>
+  <h2>Meta</h2>
+  <form id="fMeta" class="panel grid" autocomplete="off">
+    <div class="full"><label for="rMeta">Quanto quero juntar (R$)</label><input id="rMeta" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+    <div class="full"><button class="btn sec" type="submit">Salvar meta</button></div>
+  </form>
+  <h2>Movimentos</h2>
+  <div id="listaRes"></div>
+</section>
+
 <dialog id="dlg"></dialog>
 <p class="note">Os dados ficam salvos online na sua conta e aparecem em qualquer aparelho em que você entrar.</p>
-<button class="del" id="sair" type="button">Sair da conta</button>
+<button class="del" id="baixar" type="button">Baixar tudo em planilha</button> &nbsp; <button class="del" id="sair" type="button">Sair da conta</button>
 </div>
 </main>
 <script>
@@ -128,7 +173,14 @@ function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,
 function d0(s){return new Date(s+"T00:00:00")}
 function fmtDate(s){return d0(s).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function addMonth(s){var d=d0(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+// Gastos, reserva e meta usam a mesma coleção "bills" (campo "tipo"), para não exigir regras novas no Firestore.
+var CATS=["Mercado","Comida fora","Transporte","Saúde","Casa","Lazer","Roupas","Dívidas","Outros"];
+function contas(){return S.bills.filter(function(b){return !b.tipo})}
+function gastosL(){return S.bills.filter(function(b){return b.tipo==="gasto"})}
+function reservas(){return S.bills.filter(function(b){return b.tipo==="reserva"})}
+function meta(){var c=S.bills.find(function(b){return b.id==="config-reserva"});return c?c.valor:0}
+function soma(L){return Math.round(L.reduce(function(a,b){return a+b.valor},0)*100)/100}
+function addMonth(s,dia){var d=d0(s),day=dia||d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 var mes=$("mes");mes.value=today().slice(0,7);
 function inMonth(s){return s.slice(0,7)===mes.value}
 function cost(d){return d.trans+d.epi+d.outros}
@@ -138,15 +190,17 @@ function pv(b){return b.valorPago!=null?b.valorPago:b.valor}
 function rv(d){return d.valorRec!=null?d.valorRec:d.valor}
 
 function render0(){
-  var B=S.bills.filter(function(b){return inMonth(b.venc)}).sort(function(a,b){return a.venc<b.venc?-1:1});
+  var B=contas().filter(function(b){return inMonth(b.venc)}).sort(function(a,b){return a.venc<b.venc?-1:1});
   var D=S.days.filter(function(d){return inMonth(d.data)}).sort(function(a,b){return a.data<b.data?-1:1});
   var bTot=0,bPago=0,bFalta=0;B.forEach(function(b){bTot+=b.valor;if(b.pago)bPago+=pv(b);else bFalta+=b.valor});
   var gross=0,rec=0,aRec=0,gastos=0;D.forEach(function(d){gross+=d.valor;if(d.recebido)rec+=rv(d);else aRec+=d.valor;gastos+=cost(d)});
-  var prev=gross-gastos-bTot,real=rec-gastos-bPago;
-  $("resumo").innerHTML='<div class="panel"><label>Saldo previsto do mês</label><div class="big '+(prev<0?"neg":"pos")+'">'+money(prev)+'</div><div class="s" style="color:var(--mute);font-size:.88rem">Diárias menos gastos e contas do mês, recebendo tudo.</div></div>'
+  var G=soma(gastosL().filter(function(b){return inMonth(b.venc)})),RS=soma(reservas().filter(function(b){return inMonth(b.venc)}));
+  var prev=gross-gastos-bTot-G-RS,real=rec-gastos-bPago-G-RS;
+  $("resumo").innerHTML='<div class="panel"><label>Saldo previsto do mês</label><div class="big '+(prev<0?"neg":"pos")+'">'+money(prev)+'</div><div class="s" style="color:var(--mute);font-size:.88rem">Diárias menos contas, gastos e reserva do mês, recebendo tudo.</div></div>'+metaDiarias()
   +'<h2>Contas</h2><div class="panel"><div class="row"><span>Total de contas</span><b>'+money(bTot)+'</b></div><div class="row"><span>Já pagas</span><b class="pos">'+money(bPago)+'</b></div><div class="row"><span>Falta pagar</span><b class="'+(bFalta>0?"warn":"")+'">'+money(bFalta)+'</b></div></div>'
   +'<h2>Diárias</h2><div class="panel"><div class="row"><span>Total das diárias ('+D.length+')</span><b>'+money(gross)+'</b></div><div class="row"><span>Já recebido</span><b class="pos">'+money(rec)+'</b></div><div class="row"><span>Falta receber</span><b class="'+(aRec>0?"warn":"")+'">'+money(aRec)+'</b></div><div class="row"><span>Gastos (passagem, EPI, outros)</span><b class="neg">'+money(gastos)+'</b></div></div>'
-  +'<h2>Dinheiro na mão agora</h2><div class="panel"><div class="big '+(real<0?"neg":"")+'" style="font-size:1.6rem">'+money(real)+'</div><div style="color:var(--mute);font-size:.88rem">Só o que já recebeu, menos gastos e contas já pagas.</div></div>';
+  +'<h2>Gastos e reserva</h2><div class="panel"><div class="row"><span>Gastos do dia a dia</span><b class="neg">'+money(G)+'</b></div><div class="row"><span>'+(RS<0?'Retirado da reserva':'Guardado na reserva')+'</span><b>'+money(Math.abs(RS))+'</b></div></div>'
+  +'<h2>Dinheiro na mão agora</h2><div class="panel"><div class="big '+(real<0?"neg":"")+'" style="font-size:1.6rem">'+money(real)+'</div><div style="color:var(--mute);font-size:.88rem">Só o que já recebeu, menos gastos, reserva e contas já pagas.</div></div>'+historico();
 
   var t=today();
   $("listaContas").innerHTML=B.length?B.map(function(b){
@@ -163,9 +217,11 @@ function render0(){
 
 document.querySelectorAll(".tabs button").forEach(function(b){b.addEventListener("click",function(){
   document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
-  ["resumo","contas","diarias","dicas"].forEach(function(s){$(s).hidden=s!==b.dataset.tab});
+  ["resumo","contas","diarias","gastos","reserva","dicas"].forEach(function(s){$(s).hidden=s!==b.dataset.tab});
 })});
-mes.addEventListener("change",render);
+mes.addEventListener("change",function(){if(!mes.value)mes.value=today().slice(0,7);render()});
+$("mAnt").addEventListener("click",function(){mes.value=mkey(mes.value,-1);render()});
+$("mProx").addEventListener("click",function(){mes.value=mkey(mes.value,1);render()});
 
 $("fConta").addEventListener("submit",function(e){e.preventDefault();
   put("bills",S.bills,{id:id(),nome:$("cNome").value.trim(),valor:num($("cValor").value),venc:$("cVenc").value,rec:$("cRec").value,rep:!!$("cRec").value,pago:false});
@@ -173,17 +229,41 @@ $("fConta").addEventListener("submit",function(e){e.preventDefault();
 $("fDia").addEventListener("submit",function(e){e.preventDefault();
   put("days",S.days,{id:id(),data:$("dData").value,valor:num($("dValor").value),trans:num($("dTrans").value),epi:num($("dEpi").value),outros:num($("dOutros").value),recebido:$("dRec").checked});
   mes.value=$("dData").value.slice(0,7);save();this.reset();$("dData").value=today();render()});
-$("dData").value=today();$("cVenc").value=today();
+$("dData").value=today();$("cVenc").value=today();$("gData").value=today();$("rData").value=today();
+function optCats(sel){return CATS.map(function(c){return '<option'+(c===sel?' selected':'')+'>'+c+'</option>'}).join("")}
+$("gCat").innerHTML=optCats();
+$("fGasto").addEventListener("submit",function(e){e.preventDefault();var cat=$("gCat").value,dt=$("gData").value;
+  put("bills",S.bills,{id:id(),tipo:"gasto",nome:$("gNome").value.trim(),cat:cat,valor:num($("gValor").value),venc:dt,rec:"",rep:false,pago:true});
+  mes.value=dt.slice(0,7);this.reset();$("gData").value=today();$("gCat").value=cat;render()});
+$("fRes").addEventListener("submit",function(e){e.preventDefault();var sinal=+$("rTipo").value,v=num($("rValor").value),tem=soma(reservas()),er=$("rErro");
+  er.hidden=true;if(sinal<0&&v>tem){er.textContent="Você só tem "+money(tem)+" na reserva.";er.hidden=false;return}
+  put("bills",S.bills,{id:id(),tipo:"reserva",nome:sinal<0?"Retirado da reserva":"Guardado na reserva",valor:sinal*v,venc:$("rData").value,rec:"",rep:false,pago:true});
+  mes.value=$("rData").value.slice(0,7);this.reset();$("rData").value=today();render()});
+$("fMeta").addEventListener("submit",function(e){e.preventDefault();$("rMeta").blur();
+  put("bills",S.bills,{id:"config-reserva",tipo:"config",nome:"Meta da reserva",valor:num($("rMeta").value),venc:"1900-01-01",rec:"",rep:false,pago:true});render()});
+$("baixar").addEventListener("click",baixar);
 
 document.addEventListener("click",function(e){
   var t=e.target;
-  if(t.dataset.delb){del("bills",S.bills,t.dataset.delb);render()}
-  if(t.dataset.deld){del("days",S.days,t.dataset.deld);render()}
+  if(t.dataset.delb)confirmDel("bills",S.bills,t.dataset.delb);
+  if(t.dataset.deld)confirmDel("days",S.days,t.dataset.deld);
   if(t.dataset.edb)openEdit("bill",S.bills.find(function(x){return x.id===t.dataset.edb}));
+  if(t.dataset.edg)openGasto(S.bills.find(function(x){return x.id===t.dataset.edg}));
   if(t.dataset.edd)openEdit("day",S.days.find(function(x){return x.id===t.dataset.edd}));
 });
-var pendDel=null;
-function confirmDel(){return true}
+function confirmDel(col,list,idv){
+  var it=list.find(function(x){return x.id===idv});if(!it)return;
+  dlg.innerHTML='<h2 style="margin:0 0 8px">Excluir?</h2><p style="margin:0 0 14px">'+esc(col==="days"?"Diária de "+fmtDate(it.data):it.nome)+' · '+money(Math.abs(it.valor))+'. Não dá para desfazer.</p><div class="grid"><button class="btn sec" type="button" id="xNao">Cancelar</button><button class="btn bad" type="button" id="xSim">Excluir</button></div>';
+  $("xNao").addEventListener("click",function(){dlg.close()});
+  $("xSim").addEventListener("click",function(){del(col,list===S.days||col==="days"?S.days:S.bills,idv);dlg.close()});
+  dlg.showModal()}
+function openGasto(it){
+  dlg.innerHTML='<form id="fEg" class="grid" autocomplete="off"><h2 class="full" style="margin:0">Editar gasto</h2>'+fld("egNome","Com o que gastou","text",it.nome,1,"required maxlength=60")+fld("egValor","Valor (R$)","number",it.valor,0,NUM+" required")+fld("egData","Data","date",it.venc,0,"required")+'<div class="full"><label for="egCat">Categoria</label><select id="egCat">'+optCats(it.cat)+'</select></div><div class="full"><button class="btn" type="submit">Salvar</button></div><div class="full"><button class="btn sec" type="button" id="egCan">Cancelar</button></div></form>';
+  $("egCan").addEventListener("click",function(){dlg.close()});
+  $("fEg").addEventListener("submit",function(e){e.preventDefault();
+    put("bills",S.bills,Object.assign({},it,{nome:$("egNome").value.trim(),valor:num($("egValor").value),venc:$("egData").value,cat:$("egCat").value}));
+    mes.value=$("egData").value.slice(0,7);dlg.close()});
+  dlg.showModal()}
 document.addEventListener("change",function(e){
   var t=e.target;
   if(t.dataset.pay){var b=S.bills.find(function(x){return x.id===t.dataset.pay});if(b){if(t.checked){openEdit("bill",b,true);return}b.pago=false;delete b.valorPago;delete b.dataPag;
@@ -212,7 +292,8 @@ function openEdit(kind,it,markNow){
     var o=Object.assign({},it),pg=document.getElementById("ePg").checked;
     if(bill){o.nome=g("eNome").trim();o.valor=num(g("eValor"));o.venc=g("eVenc");o.pago=pg;o.rec=g("eRec");o.rep=!!o.rec;
       if(pg){o.valorPago=g("eVp")===""?o.valor:num(g("eVp"));o.dataPag=g("eDp")||today()}else{delete o.valorPago;delete o.dataPag}
-      if(pg&&o.rep&&!o.gerou){o.gerou=true;put("bills",S.bills,{id:id(),nome:o.nome,valor:o.valor,venc:(o.rec==="ano"?addYear(o.venc):addMonth(o.venc)),rec:o.rec,rep:true,pago:false})}
+      if(o.venc!==it.venc)delete o.dia;
+      if(pg&&o.rep&&!o.gerou){o.gerou=true;var dia=o.dia||+o.venc.slice(8);put("bills",S.bills,{id:id(),nome:o.nome,valor:o.valor,venc:(o.rec==="ano"?addYear(o.venc):addMonth(o.venc,dia)),dia:dia,rec:o.rec,rep:true,pago:false})}
       put("bills",S.bills,o)}
     else{o.data=g("eData");o.valor=num(g("eValor"));o.trans=num(g("eTrans"));o.epi=num(g("eEpi"));o.outros=num(g("eOutros"));o.recebido=pg;
       if(pg){o.valorRec=g("eVp")===""?o.valor:num(g("eVp"));o.dataRec=g("eDp")||today()}else{delete o.valorRec;delete o.dataRec}
@@ -223,40 +304,74 @@ function openEdit(kind,it,markNow){
 function mkey(m,delta){var p=m.split("-"),d=new Date(+p[0],+p[1]-1+delta,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
 function pct(a,b){return b>0?Math.round(a/b*100):0}
 function resumo(m){
-  var B=S.bills.filter(function(b){return b.venc.slice(0,7)===m}),D=S.days.filter(function(d){return d.data.slice(0,7)===m});
+  var B=contas().filter(function(b){return b.venc.slice(0,7)===m}),D=S.days.filter(function(d){return d.data.slice(0,7)===m});
   var r={B:B,D:D,bTot:0,bFalta:0,gross:0,rec:0,aRec:0,trans:0,epi:0,outros:0};
   B.forEach(function(b){r.bTot+=b.valor;if(!b.pago)r.bFalta+=b.valor});
   D.forEach(function(d){r.gross+=d.valor;if(d.recebido)r.rec+=rv(d);else r.aRec+=d.valor;r.trans+=d.trans;r.epi+=d.epi;r.outros+=d.outros});
-  r.gastos=r.trans+r.epi+r.outros;r.liq=r.gross-r.gastos;return r}
+  r.gastos=r.trans+r.epi+r.outros;r.liq=r.gross-r.gastos;
+  r.G=gastosL().filter(function(b){return b.venc.slice(0,7)===m});r.gTot=soma(r.G);r.res=soma(reservas().filter(function(b){return b.venc.slice(0,7)===m}));r.sai=r.bTot+r.gTot;return r}
+function porCat(L){var o={};L.forEach(function(g){var c=g.cat||"Outros";o[c]=(o[c]||0)+g.valor});return Object.keys(o).map(function(c){return{c:c,v:o[c]}}).sort(function(a,b){return b.v-a.v})}
+function tipica(D){if(!D.length)return 0;var v=D.map(function(d){return d.valor-cost(d)}).sort(function(a,b){return a-b}),k=v.length>>1;return v.length%2?v[k]:(v[k-1]+v[k])/2}
+function metaDiarias(){
+  var r=resumo(mes.value);if(!r.sai)return "";
+  var tp=tipica(r.D.length?r.D:resumo(mkey(mes.value,-1)).D);if(tp<=0)return "";
+  var falta=r.sai-r.liq,n=Math.ceil(falta/tp-1e-9);
+  return '<h2>Meta de diárias</h2><div class="panel"><b>'+(falta>0.004?"Faltam "+n+(n===1?" diária":" diárias")+" para cobrir o mês":"As diárias lançadas já cobrem o mês")+'</b><div class="sub">Contas e gastos somam '+money(r.sai)+'. Sua diária típica rende '+money(tp)+' depois dos gastos do dia, então o mês pede cerca de '+Math.ceil(r.sai/tp-1e-9)+'.</div></div>'}
+function historico(){
+  var L=[];for(var i=0;i<6;i++){var k=mkey(mes.value,-i),r=resumo(k);if(r.D.length||r.B.length||r.G.length)L.push({k:k,e:r.liq,s:r.sai})}
+  if(!L.length)return "";
+  return '<h2>Últimos meses</h2><div class="panel"><table><thead><tr><th>Mês</th><th>Diárias</th><th>Contas e gastos</th><th>Sobra</th></tr></thead><tbody>'+L.map(function(x){var d=x.e-x.s;return '<tr><td>'+x.k.slice(5)+'/'+x.k.slice(2,4)+'</td><td>'+money(x.e)+'</td><td>'+money(x.s)+'</td><td class="'+(d<0?"neg":"pos")+'"><b>'+money(d)+'</b></td></tr>'}).join("")+'</tbody></table><div class="sub" style="margin-top:6px">Diárias já sem passagem, EPI e outros. Inclui o que falta receber e pagar.</div></div>'}
+function renderGastos(){
+  var r=resumo(mes.value),L=r.G.slice().sort(function(a,b){return a.venc<b.venc?1:-1});
+  $("listaGastos").innerHTML=(L.length?'<h2>Por categoria</h2><div class="panel">'+porCat(L).map(function(x){return '<div class="row"><span>'+esc(x.c)+' <span class="sub">'+pct(x.v,r.gTot)+'%</span></span><b>'+money(x.v)+'</b></div>'}).join("")+'<div class="row"><b>Total</b><b>'+money(r.gTot)+'</b></div></div>':"")
+  +'<h2>Gastos do mês</h2>'+(L.length?L.map(function(g){return '<div class="item"><div class="info"><div class="t">'+esc(g.nome)+'</div><div class="s">'+fmtDate(g.venc)+' · '+esc(g.cat||"Outros")+'</div><button class="del" data-edg="'+g.id+'">Editar</button> &nbsp; <button class="del" data-delb="'+g.id+'">Excluir</button></div><div class="val">'+money(g.valor)+'</div></div>'}).join(""):'<div class="empty">Nenhum gasto neste mês. Adicione acima.</div>')}
+function renderReserva(){
+  var L=reservas().sort(function(a,b){return a.venc<b.venc?1:-1}),tem=soma(L),mt=meta(),mc=resumo(mes.value).bTot;
+  $("resTopo").innerHTML='<div class="panel"><label>Total guardado</label><div class="big">'+money(tem)+'</div>'+(mt>0?'<progress max="100" value="'+Math.max(0,Math.min(100,tem/mt*100))+'" aria-label="Progresso da meta"></progress><div class="sub">'+(tem>=mt?"Meta de "+money(mt)+" alcançada.":pct(tem,mt)+"% da meta de "+money(mt)+". Faltam "+money(mt-tem)+".")+'</div>':'<div class="sub">'+(mc>0?"Uma boa primeira meta é um mês de contas: "+money(mc)+".":"Defina uma meta abaixo.")+'</div>')+'</div>';
+  if(document.activeElement!==$("rMeta"))$("rMeta").value=mt||"";
+  $("listaRes").innerHTML=L.length?L.map(function(x){return '<div class="item"><div class="info"><div class="t">'+esc(x.nome)+'</div><div class="s">'+d0(x.venc).toLocaleDateString("pt-BR")+'</div><button class="del" data-delb="'+x.id+'">Excluir</button></div><div class="val '+(x.valor<0?"neg":"pos")+'">'+money(x.valor)+'</div></div>'}).join(""):'<div class="empty">Nada guardado ainda.</div>'}
+function baixar(){
+  var n=function(v){return v==null?"":Number(v).toFixed(2).replace(".",",")},c=function(v){v=String(v==null?"":v);if(/^[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var L=[["Data","Tipo","Descrição","Categoria","Valor","Situação","Valor pago ou recebido","Passagem","EPI","Outros"].join(";")];
+  var X=contas().map(function(b){return[b.venc,"Conta",b.nome,"",b.valor,b.pago?"Paga":"A pagar",b.pago?pv(b):null]})
+    .concat(gastosL().map(function(b){return[b.venc,"Gasto",b.nome,b.cat,b.valor,"Pago",b.valor]}),reservas().map(function(b){return[b.venc,"Reserva",b.nome,"",b.valor,"",null]}),
+    S.days.map(function(d){return[d.data,"Diária","Diária","",d.valor,d.recebido?"Recebida":"A receber",d.recebido?rv(d):null,d.trans,d.epi,d.outros]}));
+  X.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0}).forEach(function(x){L.push([x[0].split("-").reverse().join("/"),c(x[1]),c(x[2]),c(x[3]),n(x[4]),c(x[5]),n(x[6]),n(x[7]),n(x[8]),n(x[9])].join(";"))});
+  var a=document.createElement("a"),u=URL.createObjectURL(new Blob(["\ufeff"+L.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.href=u;a.download="controle-gastos-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}
 function dicas(){
   var m=mes.value,r=resumo(m),ant=resumo(mkey(m,-1)),t=today(),out=[];
-  if(!r.B.length&&!r.D.length)return [{t:"Comece lançando",x:"Cadastre as contas e as diárias deste mês para eu analisar e mostrar dicas."}];
-  var venc=S.bills.filter(function(b){return !b.pago&&b.venc<t});
-  var prox=S.bills.filter(function(b){if(b.pago)return false;var df=Math.round((d0(b.venc)-d0(t))/86400000);return df>=0&&df<=7});
+  if(!r.B.length&&!r.D.length&&!r.G.length)return [{t:"Comece lançando",x:"Cadastre as contas e as diárias deste mês para eu analisar e mostrar dicas."}];
+  var venc=contas().filter(function(b){return !b.pago&&b.venc<t});
+  var prox=contas().filter(function(b){if(b.pago)return false;var df=Math.round((d0(b.venc)-d0(t))/86400000);return df>=0&&df<=7});
   if(venc.length){var sv=0;venc.forEach(function(b){sv+=b.valor});out.push({k:"bad",t:"Contas vencidas",x:"Você tem "+venc.length+" conta(s) vencida(s), somando "+money(sv)+". Pague primeiro as que cobram juros e multa e tente negociar as que não der para pagar na hora."})}
   if(prox.length){var sp=0;prox.forEach(function(b){sp+=b.valor});out.push({k:"warn",t:"Vencendo nos próximos 7 dias",x:prox.length+" conta(s), somando "+money(sp)+". Separe esse valor assim que receber a próxima diária."})}
-  if(r.bTot>0&&r.D.length){
-    if(r.bTot>r.liq){var falta=r.bTot-r.liq,media=r.liq/r.D.length;out.push({k:"warn",t:"Contas maiores que as diárias",x:"As contas do mês ("+money(r.bTot)+") passam do que as diárias lançadas rendem já descontados os gastos ("+money(r.liq)+"). Faltam "+money(falta)+(media>0?", cerca de "+Math.ceil(falta/media)+" diária(s) a mais no mesmo valor.":".")})}
-    else out.push({k:"ok",t:"Contas cobertas",x:"As diárias lançadas cobrem as contas do mês e ainda sobram "+money(r.liq-r.bTot)+". Guarde uma parte disso como reserva."})
+  if(r.sai>0&&r.D.length){
+    if(r.sai>r.liq){var falta=r.sai-r.liq,media=tipica(r.D);out.push({k:"warn",t:"Contas e gastos maiores que as diárias",x:"As contas e os gastos do mês ("+money(r.sai)+") passam do que as diárias lançadas rendem já descontados os gastos ("+money(r.liq)+"). Faltam "+money(falta)+(media>0?", cerca de "+Math.ceil(falta/media)+" diária(s) a mais no mesmo valor.":".")})}
+    else out.push({k:"ok",t:"Contas cobertas",x:"As diárias lançadas cobrem as contas e os gastos do mês e ainda sobram "+money(r.liq-r.sai)+". Guarde uma parte disso como reserva."})
   }
+  if(r.D.length>2&&r.liq>=r.sai){var mx=r.D.reduce(function(a,d){return d.valor-cost(d)>a.valor-cost(a)?d:a});if(r.liq-(mx.valor-cost(mx))<r.sai)out.push({k:"warn",t:"Mês depende de uma diária",x:"Sem a diária de "+fmtDate(mx.data)+" ("+money(mx.valor)+"), as outras não cobririam as contas e os gastos. Guarde parte dela para os meses fracos."})}
+  if(!r.G.length)out.push({t:"Lance os gastos do dia a dia",x:"Não há mercado, comida ou outros gastos neste mês. Sem eles, a sobra aparece maior do que é."});
+  else{var pc=porCat(r.G)[0];if(r.liq>0&&pct(pc.v,r.liq)>=20)out.push({k:"warn",t:"Maior gasto: "+pc.c,x:pc.c+" levou "+money(pc.v)+", "+pct(pc.v,r.liq)+"% do que as diárias rendem no mês. É o primeiro lugar para procurar economia."})}
+  if(ant.gTot>0&&r.gTot>ant.gTot*1.2)out.push({k:"warn",t:"Gastos do dia a dia subiram",x:"Passaram de "+money(ant.gTot)+" para "+money(r.gTot)+" em relação ao mês passado."});
   if(r.gross>0&&pct(r.trans,r.gross)>=15)out.push({k:"warn",t:"Transporte pesando",x:"Passagem e Uber levaram "+pct(r.trans,r.gross)+"% do valor das diárias ("+money(r.trans)+"). Compare ônibus no lugar de Uber, bilhete mensal, carona combinada ou diárias mais perto de casa."});
   if(r.gross>0&&pct(r.epi,r.gross)>=5)out.push({k:"warn",t:"Gasto alto com EPI",x:"O EPI consumiu "+pct(r.epi,r.gross)+"% do valor das diárias ("+money(r.epi)+"). Compre em quantidade ou em lojas de atacado, cuide bem para durar mais e pergunte se o contratante fornece."});
   if(r.gross>0&&pct(r.outros,r.gross)>=5)out.push({k:"warn",t:"Outros gastos",x:"Outros gastos somaram "+money(r.outros)+" ("+pct(r.outros,r.gross)+"% das diárias). Veja o que dá para cortar, como levar marmita e água de casa."});
   if(r.aRec>0)out.push({t:"Diárias a receber",x:"Ainda faltam "+money(r.aRec)+" de diárias deste mês. Cobre os pagamentos pendentes para não faltar dinheiro nas contas."});
   if(ant.bTot>0&&r.bTot>ant.bTot*1.1)out.push({k:"warn",t:"Contas subiram",x:"As contas estão "+pct(r.bTot-ant.bTot,ant.bTot)+"% maiores que no mês passado ("+money(ant.bTot)+" para "+money(r.bTot)+"). Veja o que aumentou."});
   if(ant.gastos>0&&r.gastos>ant.gastos*1.2)out.push({k:"warn",t:"Gastos das diárias subiram",x:"Os gastos com passagem, EPI e outros passaram de "+money(ant.gastos)+" para "+money(r.gastos)+" em relação ao mês passado."});
-  if(r.rec>0)out.push({k:"ok",t:"Reserva",x:"Se você separar 10% do que já recebeu ("+money(r.rec)+"), são "+money(r.rec*0.1)+" guardados neste mês."});
-  S.bills.filter(function(b){return recOf(b)==="ano"&&!b.pago}).forEach(function(b){
+  if(r.rec>0&&r.res<=0)out.push({k:"ok",t:"Reserva",x:"Se você separar 10% do que já recebeu ("+money(r.rec)+"), são "+money(r.rec*0.1)+" guardados neste mês."});
+  contas().filter(function(b){return recOf(b)==="ano"&&!b.pago}).forEach(function(b){
     var df=Math.round((d0(b.venc)-d0(t))/86400000);
     if(df>=0&&df<=180){var meses=Math.max(1,Math.ceil(df/30));out.push({t:"Conta anual chegando",x:"“"+b.nome+"” vence em "+df+" dia(s) e custa "+money(b.valor)+". Guarde cerca de "+money(b.valor/meses)+" por mês até lá."})}});
   if(!out.length)out.push({k:"ok",t:"Tudo certo",x:"Não achei nenhum ponto de atenção neste mês. Continue lançando suas contas e diárias."});
   return out}
 function textoResumo(){
   var m=mes.value,r=resumo(m);
-  var L=["Resumo financeiro de "+m+" (valores em reais):","Contas do mês: "+r.bTot.toFixed(2)+" (falta pagar "+r.bFalta.toFixed(2)+")","Diárias: "+r.D.length+", total "+r.gross.toFixed(2)+", recebido "+r.rec.toFixed(2)+", a receber "+r.aRec.toFixed(2),"Gastos das diárias: passagem/Uber "+r.trans.toFixed(2)+", EPI "+r.epi.toFixed(2)+", outros "+r.outros.toFixed(2),"","Contas:"];
+  var L=["Resumo financeiro de "+m+" (valores em reais):","Contas do mês: "+r.bTot.toFixed(2)+" (falta pagar "+r.bFalta.toFixed(2)+")","Diárias: "+r.D.length+", total "+r.gross.toFixed(2)+", recebido "+r.rec.toFixed(2)+", a receber "+r.aRec.toFixed(2),"Gastos das diárias: passagem/Uber "+r.trans.toFixed(2)+", EPI "+r.epi.toFixed(2)+", outros "+r.outros.toFixed(2),"Gastos do dia a dia: "+r.gTot.toFixed(2),"Reserva: movimento do mês "+r.res.toFixed(2)+", total guardado "+soma(reservas()).toFixed(2)+(meta()?", meta "+meta().toFixed(2):""),"","Contas:"];
   r.B.forEach(function(b){L.push("- "+b.nome+": "+b.valor.toFixed(2)+", vence "+b.venc+(b.pago?" (paga)":"")+(recOf(b)?" [repete "+(recOf(b)==="ano"?"todo ano":"todo mês")+"]":""))});
   L.push("","Diárias:");
   r.D.forEach(function(d){L.push("- "+d.data+": valor "+d.valor.toFixed(2)+", passagem "+d.trans.toFixed(2)+", EPI "+d.epi.toFixed(2)+", outros "+d.outros.toFixed(2)+(d.recebido?" (recebida)":" (a receber)"))});
+  if(r.G.length){L.push("","Gastos do dia a dia:");r.G.forEach(function(g){L.push("- "+g.venc+": "+g.nome+" ("+(g.cat||"Outros")+") "+g.valor.toFixed(2))})}
   L.push("","Com base nesses dados, me dê dicas práticas e realistas para economizar e organizar melhor o meu dinheiro.");
   return L.join("\n")}
 function renderDicas(){
@@ -268,7 +383,7 @@ function copiarResumo(){
   var tx=textoResumo(),ta=$("txtResumo"),msg=$("cpMsg");ta.value=tx;
   function manual(){ta.hidden=false;ta.focus();ta.select();msg.textContent="Não consegui copiar sozinho. Selecione o texto acima, copie e cole no Claude."}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(tx).then(function(){msg.textContent="Resumo copiado. Agora cole numa conversa com o Claude."},manual)}else manual()}
-function render(){render0();renderDicas()}
+function render(){render0();renderGastos();renderReserva();renderDicas()}
 document.addEventListener("click",function(e){if(e.target.id==="cpResumo")copiarResumo()});
 var tm=setTimeout(function(){status("Os dados ainda não carregaram. Verifique a conexão.")},10000),migr=false;
 function ready(s){if(!s.metadata||s.metadata.fromCache===false){clearTimeout(tm);status("");return true}return false}
@@ -291,6 +406,10 @@ else{
       else if(c==="auth/network-request-failed")m="Sem conexão com a internet.";
       else if(c==="auth/operation-not-allowed")m="O login por e-mail e senha não está ativado no Firebase.";
       showLogin(m)})});
+  $("esqueci").addEventListener("click",function(){var em=$("lEmail").value.trim(),ok=$("loginOk");ok.hidden=true;
+    if(!em){showLogin("Digite seu e-mail acima e toque de novo em “Esqueci a senha”.");$("lEmail").focus();return}
+    showLogin("");auth.sendPasswordResetEmail(em).then(function(){ok.textContent="Se este e-mail tiver conta, você vai receber um link para criar outra senha. Olhe também o spam.";ok.hidden=false},function(err){
+      showLogin(err&&err.code==="auth/invalid-email"?"E-mail inválido.":"Não foi possível enviar agora. Tente de novo.")})});
   $("sair").addEventListener("click",function(){auth.signOut()});
   auth.onAuthStateChanged(function(u){
     unsubs.forEach(function(f){f()});unsubs=[];DB=null;S={bills:[],days:[]};
