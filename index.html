@@ -61,6 +61,12 @@ th,td{text-align:right;padding:8px 2px;border-top:1px solid var(--line)}th{color
 th:first-child,td:first-child{text-align:left}
 progress{width:100%;height:14px;accent-color:var(--accent)}
 @media (max-width:480px){.tabs button{font-size:.82rem;padding:12px 3px}table{font-size:.78rem}}
+/* cupom */
+.foto{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;margin:0;border:2px dashed var(--accent);border-radius:8px;color:var(--accent);font-size:1rem;font-weight:700;cursor:pointer;text-align:center;padding:8px}
+#gFoto{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0}
+#gFoto:focus-visible+.foto{outline:3px solid var(--accent);outline-offset:1px}#gFoto:disabled+.foto{opacity:.55;cursor:wait}
+.lido{border-color:var(--ok)}.rever{border-color:var(--warn)}
+#gFotoMsg{margin:8px 0 0;font-size:.88rem}
 /* painel */
 .top{background:var(--head);color:#fff;margin:0 calc(50% - 50vw) 4px;padding:14px max(16px,calc(50vw - 584px));align-items:center}
 html{overflow-x:clip}
@@ -176,6 +182,8 @@ html{overflow-x:clip}
 
 <section id="gastos" hidden>
   <form id="fGasto" class="panel grid" autocomplete="off">
+    <div class="full" style="position:relative"><input type="file" id="gFoto" accept="image/*"><label class="foto" for="gFoto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Preencher com foto do cupom</label>
+      <p id="gFotoMsg" role="status" class="sub">A foto é lida no seu aparelho e não é enviada nem guardada.</p></div>
     <div class="full"><label for="gNome">Com o que gastou</label><input id="gNome" required maxlength="60" placeholder="Ex.: Mercado da semana"></div>
     <div><label for="gValor">Valor (R$)</label><input id="gValor" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
     <div><label for="gData">Data</label><input id="gData" type="date" required></div>
@@ -292,7 +300,7 @@ $("fDia").addEventListener("submit",function(e){e.preventDefault();
 $("dData").value=today();$("cVenc").value=today();$("gData").value=today();$("rData").value=today();
 function optCats(sel){return CATS.map(function(c){return '<option'+(c===sel?' selected':'')+'>'+c+'</option>'}).join("")}
 $("gCat").innerHTML=optCats();
-$("fGasto").addEventListener("submit",function(e){e.preventDefault();var cat=$("gCat").value,dt=$("gData").value;
+$("fGasto").addEventListener("submit",function(e){e.preventDefault();limpaFoto();var cat=$("gCat").value,dt=$("gData").value;
   put("bills",S.bills,{id:id(),tipo:"gasto",nome:$("gNome").value.trim(),cat:cat,valor:num($("gValor").value),venc:dt,rec:"",rep:false,pago:true});
   mes.value=dt.slice(0,7);this.reset();$("gData").value=today();$("gCat").value=cat;render()});
 $("fRes").addEventListener("submit",function(e){e.preventDefault();var sinal=+$("rTipo").value,v=num($("rValor").value),tem=soma(reservas()),er=$("rErro");
@@ -381,6 +389,75 @@ function historico(){
   var L=[];for(var i=0;i<6;i++){var k=mkey(mes.value,-i),r=resumo(k);if(r.D.length||r.B.length||r.G.length)L.push({k:k,e:r.liq,s:r.sai})}
   if(!L.length)return "";
   return '<div class="panel larga"><h2>Últimos meses</h2><table><thead><tr><th>Mês</th><th>Diárias</th><th>Contas e gastos</th><th>Sobra</th></tr></thead><tbody>'+L.map(function(x){var d=x.e-x.s;return '<tr><td>'+x.k.slice(5)+'/'+x.k.slice(2,4)+'</td><td>'+money(x.e)+'</td><td>'+money(x.s)+'</td><td class="'+(d<0?"neg":"pos")+'"><b>'+money(d)+'</b></td></tr>'}).join("")+'</tbody></table><div class="sub" style="margin-top:6px">Diárias já sem passagem, EPI e outros. Inclui o que falta receber e pagar.</div></div>'}
+// ---- Leitura do cupom por foto (Tesseract.js, roda no aparelho)
+var MSGFOTO=$("gFotoMsg").textContent,OCR=null;
+function limpaFoto(){$("gFotoMsg").textContent=MSGFOTO;["gNome","gValor","gData","gCat"].forEach(function(i){$(i).classList.remove("lido","rever")})}
+function carregaOcr(){return window.Tesseract?Promise.resolve():new Promise(function(ok,er){var c=document.createElement("script");
+  c.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";c.integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";c.crossOrigin="anonymous";
+  c.onload=ok;c.onerror=function(){c.remove();er(new Error("rede"))};document.head.appendChild(c)})}
+function leitor(){if(!OCR){OCR=carregaOcr().then(function(){return Tesseract.createWorker("por",1,{logger:function(m){
+    if(m.status==="recognizing text")$("gFotoMsg").textContent="Lendo o cupom… "+Math.round(m.progress*100)+"%"}})})
+    .then(function(w){return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){return w})});
+  OCR.catch(function(){OCR=null})}return OCR}
+// Deixa a foto em preto e branco comparando cada ponto com a vizinhança, para aguentar sombra e papel amassado.
+function preparaFoto(arq){return new Promise(function(ok,er){var u=URL.createObjectURL(arq),im=new Image();
+  im.onerror=function(){URL.revokeObjectURL(u);er(new Error("imagem"))};
+  im.onload=function(){try{
+    var w0=im.naturalWidth,h0=im.naturalHeight,k=Math.min(1400/w0,Math.sqrt(6e6/(w0*h0)),2.5),w=Math.round(w0*k),h=Math.round(h0*k),c=document.createElement("canvas");c.width=w;c.height=h;
+    var x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,w,h);x.imageSmoothingQuality="high";x.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+    var d=x.getImageData(0,0,w,h),p=d.data,g=new Uint8Array(w*h),I=new Float64Array((w+1)*(h+1)),i,j,W=w+1;
+    for(i=0;i<w*h;i++)g[i]=(p[i*4]*3+p[i*4+1]*6+p[i*4+2])/10;
+    for(j=0;j<h;j++){var l=0;for(i=0;i<w;i++){l+=g[j*w+i];I[(j+1)*W+i+1]=I[j*W+i+1]+l}}
+    var r=Math.max(12,Math.round(w/45));
+    for(j=0;j<h;j++)for(i=0;i<w;i++){var x0=Math.max(0,i-r),x1=Math.min(w,i+r+1),y0=Math.max(0,j-r),y1=Math.min(h,j+r+1),
+      m=(I[y1*W+x1]-I[y0*W+x1]-I[y1*W+x0]+I[y0*W+x0])/((x1-x0)*(y1-y0)),q=(j*w+i),v=Math.max(0,Math.min(255,255-(m*.93-g[q])*5));
+      p[q*4]=p[q*4+1]=p[q*4+2]=v}
+    x.putImageData(d,0,0);ok(c)}catch(e){er(e)}};im.src=u})}
+function semAc(t){return t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+function valoresDe(l){var o=[],re=/(?:^|[^\d.,])(\d{1,3}(?:[. ]\d{3})+|\d{1,6})\s?[,.]\s?(\d{2})(?![\d.,]*\d)(?!\s*%)/g,m;while((m=re.exec(l)))o.push(+(m[1].replace(/\D/g,"")+"."+m[2]));return o}
+function lerCupom(txt,hoje){
+  var L=txt.split(/\n/).map(function(l){return l.trim()}).filter(Boolean),N=L.map(semAc),r={};
+  // valor: do rótulo mais confiável para o menos
+  var fora=/sub.?total|tribut|imposto|itens|troco|desconto|icms|unit|qtd|aprox/;
+  [/a\s*pagar/,/valor\s*total|total\s*(geral|r\$|da compra|do pedido)|total\s*da\s*nota/,/^\W*total\b/,/valor\s*pago|cartao|debito|credito|\bpix\b|dinheiro/,/^\W*valor\b/].some(function(re){
+    for(var i=N.length-1;i>=0;i--){if(!re.test(N[i])||fora.test(N[i]))continue;var v=valoresDe(L[i]);
+      if(!v.length&&L[i+1]&&!fora.test(N[i+1])&&!/[a-z]{4}/.test(N[i+1]))v=valoresDe(L[i+1]);
+      v=v.filter(function(n){return n>0});if(v.length){r.valor=v[v.length-1];return true}}
+    return false});
+  if(!r.valor){var T=[];L.forEach(function(l,i){if(!/troco|dinheiro|tribut|aprox/.test(N[i]))T=T.concat(valoresDe(l))});T=T.filter(function(n){return n>0});if(T.length){r.valor=Math.max.apply(null,T);r.duvida=true}}
+  // data: a de emissão se houver; nunca no futuro nem com mais de 2 anos
+  var ds=[];L.forEach(function(l,i){var re=/(\d{2})\s?[\/\-.]\s?(\d{2})\s?[\/\-.]\s?(20\d{2}|\d{2})(?!\d)/g,m;while((m=re.exec(l))){
+    var a=m[3].length===2?"20"+m[3]:m[3],k=a+"-"+m[2]+"-"+m[1],d=new Date(k+"T00:00:00");
+    if(isNaN(d)||d.getDate()!==+m[1]||k>hoje||(d0(hoje)-d)/864e5>730)continue;ds.push({k:k,e:/emiss|data/.test(N[i])||/\d{2}:\d{2}/.test(l)})}});
+  if(ds.length)r.data=(ds.find(function(x){return x.e})||ds[0]).k;
+  // loja: primeira linha do topo que parece nome
+  for(var i=0;i<Math.min(8,L.length);i++){
+    if(/cnpj|cpf|\bie\b|insc|danfe|nfc|nota fiscal|documento|auxiliar|consumidor|cupom|extrato|endereco|\brua\b|\bav\b|avenida|rodovia|\bcep\b|telefone|\bfone\b|www|http|codigo|descricao|comprovante|via cliente|\bdata\b|total|valor/.test(N[i]))continue;
+    var n=L[i].replace(/[^A-Za-zÀ-ÿ0-9&' .\-]/g," ").replace(/\s+/g," ").trim(),le=(n.match(/[A-Za-zÀ-ÿ]/g)||[]).length;
+    if(le<4||le<n.length*.6||!/[A-Za-zÀ-ÿ]{4}/.test(n)||/\d{4}/.test(n))continue;
+    n=n.replace(/\s+(ltda|eireli|epp|s[. ]?a|me)\b.*$/i,"").replace(/^[\W_]+|[\W_]+$/g,"");
+    r.nome=n.toLowerCase().replace(/(^|[\s&\-])([a-zà-ÿ])/g,function(_,a,b){return a+b.toUpperCase()}).replace(/ (De|Da|Do|Das|Dos|E) /g,function(x){return x.toLowerCase()}).slice(0,60);break}
+  var K=[["Saúde",/farma|drog(a|aria|asil)|medicament|laborator|clinica|\botica\b/],["Transporte",/auto posto|\bposto\b|combust|gasolina|etanol|diesel|estaciona|pedagio|\buber\b|\b99 ?(app|pop)\b/],
+    ["Comida fora",/restaurant|lanchonet|pizza|burguer|burger|hamburg|churrasc|sorvet|cafeteria|padaria|panificadora|ifood|marmit|refeic/],["Mercado",/mercad|atacad|hortifrut|sacolao|acougue|mercearia|minimerc|emporio/],
+    ["Casa",/material(is)? (de|para) constr|construcao|ferragen|moveis|eletro|utilidades/],["Roupas",/calcad|roupa|vestuar|\bmodas?\b|confecc|sapat/],["Lazer",/cinema|ingresso|teatro|\bparque\b/]];
+  // o nome da loja decide; só depois o resto do cupom
+  [N.slice(0,6).join("\n"),N.join("\n")].some(function(t){var c=K.find(function(x){return x[1].test(t)});if(c)r.cat=c[0];return !!c});
+  return r}
+$("gFoto").addEventListener("change",function(){
+  var inp=this,arq=inp.files[0],msg=$("gFotoMsg");if(!arq)return;
+  ["gNome","gValor"].forEach(function(i){if($(i).matches(".lido,.rever"))$(i).value=""});if($("gData").matches(".lido,.rever"))$("gData").value=today();
+  limpaFoto();inp.disabled=true;msg.textContent="Preparando a leitura… A primeira vez demora mais.";
+  Promise.all([preparaFoto(arq),leitor()]).then(function(a){return a[1].recognize(a[0])}).then(function(o){
+    var r=lerCupom(o.data.text,today()),falta=[];
+    var poe=function(i,v,nome,duv){if(v==null){falta.push(nome);$(i).classList.add("rever");return}$(i).value=v;$(i).classList.add(duv?"rever":"lido")};
+    if(!r.valor&&!r.data){msg.textContent="Não consegui ler esta foto. Tente de novo com boa luz, o cupom reto e ocupando a tela toda, ou preencha à mão.";return}
+    poe("gValor",r.valor?r.valor.toFixed(2):null,"valor",r.duvida);poe("gData",r.data,"data");poe("gNome",r.nome,"nome");
+    if(r.cat)poe("gCat",r.cat);else{$("gCat").classList.add("rever");falta.push("categoria")}
+    var dup=r.valor&&r.data&&gastosL().some(function(g){return g.valor===r.valor&&g.venc===r.data});
+    msg.textContent=(dup?"Atenção: já existe um gasto com este valor nesta data. ":"")+(r.duvida?"Não achei o total com certeza: confira o valor. ":"")+(falta.length?"Não consegui ler: "+falta.join(", ")+". Complete e confira":"Preenchido. Confira os dados")+" antes de adicionar."
+  }).catch(function(e){msg.textContent=e&&e.message==="imagem"?"Não consegui abrir este arquivo. Use uma foto em JPG ou PNG.":"Não consegui carregar o leitor. Verifique a internet e tente de novo."})
+  .then(function(){inp.disabled=false;inp.value=""})});
+
 // ---- Painel do ano
 var MES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 function valorBR(n){return n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
